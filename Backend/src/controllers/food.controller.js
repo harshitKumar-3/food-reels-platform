@@ -9,6 +9,31 @@ const { v4: uuid } = require("uuid");
 // ── Create Food ───────────────────────────────────────────────────────────────
 async function createFood(req, res) {
     try {
+        const trimmedName = typeof req.body.name === "string" ? req.body.name.trim() : "";
+        if (!trimmedName) {
+            return res.status(400).json({
+                message: "Food name is required"
+            });
+        }
+
+        const rawPrice = req.body.price;
+        if (rawPrice === undefined || rawPrice === null || String(rawPrice).trim() === "") {
+            return res.status(400).json({
+                message: "Price is required"
+            });
+        }
+
+        const parsedPrice = Number(rawPrice);
+        const normalizedPrice = Number.isFinite(parsedPrice)
+            ? Math.round(parsedPrice * 100) / 100
+            : NaN;
+
+        if (!Number.isFinite(normalizedPrice) || normalizedPrice <= 0) {
+            return res.status(400).json({
+                message: "Price must be greater than 0"
+            });
+        }
+
         if (!req.file) {
             return res.status(400).json({
                 message: "Video file is required"
@@ -25,9 +50,11 @@ async function createFood(req, res) {
         );
 
         const foodItem = await foodModel.create({
-            name: req.body.name,
-            description: req.body.description,
+            name: trimmedName,
+            description: typeof req.body.description === "string" ? req.body.description.trim() : req.body.description,
+            price: normalizedPrice,
             video: fileUploadResult.url,
+            videoFileId: fileUploadResult.fileId || null,
             foodPartner: req.foodPartner._id
         });
 
@@ -53,17 +80,26 @@ async function getFoodItems(req, res) {
         const foodItems = await foodModel
             .find({})
             .populate("foodPartner", "name address")
+            .sort({ createdAt: -1 })
             .lean();
 
-        const formattedFoodItems = foodItems.map((item) => ({
-            ...item,
-            isLiked: currentUserId && Array.isArray(item.likes)
-                ? item.likes.some((id) => id.toString() === currentUserId)
-                : false,
-            isSaved: currentUserId && Array.isArray(item.saves)
-                ? item.saves.some((id) => id.toString() === currentUserId)
-                : false,
-        }));
+        const formattedFoodItems = foodItems.map((item) => {
+            const cleanLikes = Array.isArray(item.likes) ? item.likes.filter(Boolean) : [];
+            const cleanSaves = Array.isArray(item.saves) ? item.saves.filter(Boolean) : [];
+            return {
+                ...item,
+                price: typeof item.price === "number" && Number.isFinite(item.price) ? item.price : null,
+                likeCount: typeof item.likeCount === "number" ? item.likeCount : cleanLikes.length,
+                savesCount: typeof item.savesCount === "number" ? item.savesCount : cleanSaves.length,
+                commentsCount: typeof item.commentsCount === "number" ? item.commentsCount : 0,
+                isLiked: currentUserId
+                    ? cleanLikes.some((id) => id.toString() === currentUserId)
+                    : false,
+                isSaved: currentUserId
+                    ? cleanSaves.some((id) => id.toString() === currentUserId)
+                    : false,
+            };
+        });
 
         res.status(200).json({
             message: "Food items fetched successfully",
@@ -99,11 +135,12 @@ async function getFoodPartnerDetails(req, res) {
 
         const formattedFoodItems = foodItems.map((item) => ({
             ...item,
+            price: typeof item.price === "number" && Number.isFinite(item.price) ? item.price : null,
             isLiked: currentUserId && Array.isArray(item.likes)
-                ? item.likes.some((id) => id.toString() === currentUserId)
+                ? item.likes.some((id) => id && id.toString() === currentUserId)
                 : false,
             isSaved: currentUserId && Array.isArray(item.saves)
-                ? item.saves.some((id) => id.toString() === currentUserId)
+                ? item.saves.some((id) => id && id.toString() === currentUserId)
                 : false,
         }));
 
@@ -141,11 +178,12 @@ async function getFoodPartnerFoods(req, res) {
 
         const formattedFoodItems = foodItems.map((item) => ({
             ...item,
+            price: typeof item.price === "number" && Number.isFinite(item.price) ? item.price : null,
             isLiked: currentUserId && Array.isArray(item.likes)
-                ? item.likes.some((id) => id.toString() === currentUserId)
+                ? item.likes.some((id) => id && id.toString() === currentUserId)
                 : false,
             isSaved: currentUserId && Array.isArray(item.saves)
-                ? item.saves.some((id) => id.toString() === currentUserId)
+                ? item.saves.some((id) => id && id.toString() === currentUserId)
                 : false,
         }));
 
@@ -166,33 +204,50 @@ async function getFoodPartnerFoods(req, res) {
 async function likeFood(req, res) {
     try {
         const { foodId } = req.body;
-        const userId = req.user._id;
+        const actorId = req.user?._id || req.foodPartner?._id;
+
+        if (!actorId) {
+            return res.status(401).json({ message: "Please login first" });
+        }
+
+        if (!foodId || !mongoose.Types.ObjectId.isValid(foodId)) {
+            return res.status(400).json({ message: "Invalid food ID" });
+        }
 
         const food = await foodModel.findById(foodId);
         if (!food) {
             return res.status(404).json({ message: "Food not found" });
         }
 
-        const alreadyLiked = food.likes.some(
-            (id) => id.toString() === userId.toString()
-        );
-
-        if (alreadyLiked) {
-            food.likes = food.likes.filter(
-                (id) => id.toString() !== userId.toString()
-            );
-            food.likeCount = Math.max(0, food.likeCount - 1);
-        } else {
-            food.likes.push(userId);
-            food.likeCount += 1;
+        const actorIdStr = actorId.toString();
+        const uniqueLikes = [];
+        const seen = new Set();
+        for (const id of Array.isArray(food.likes) ? food.likes : []) {
+            if (!id) continue;
+            const s = id.toString();
+            if (!seen.has(s)) {
+                seen.add(s);
+                uniqueLikes.push(id);
+            }
         }
 
-        await food.save();
+        const alreadyLiked = seen.has(actorIdStr);
+        const nextLikes = alreadyLiked
+            ? uniqueLikes.filter((id) => id.toString() !== actorIdStr)
+            : [...uniqueLikes, actorId];
+        const nextLikeCount = nextLikes.length;
+
+        await foodModel.findByIdAndUpdate(
+            foodId,
+            { $set: { likes: nextLikes, likeCount: nextLikeCount } },
+            { new: true }
+        );
 
         res.status(200).json({
             message: alreadyLiked ? "Food unliked" : "Food liked",
             like: !alreadyLiked,
-            likeCount: food.likeCount
+            isLiked: !alreadyLiked,
+            likeCount: nextLikeCount
         });
     } catch (error) {
         console.error("Error liking food:", error);
@@ -204,33 +259,50 @@ async function likeFood(req, res) {
 async function saveFood(req, res) {
     try {
         const { foodId } = req.body;
-        const userId = req.user._id;
+        const actorId = req.user?._id || req.foodPartner?._id;
+
+        if (!actorId) {
+            return res.status(401).json({ message: "Please login first" });
+        }
+
+        if (!foodId || !mongoose.Types.ObjectId.isValid(foodId)) {
+            return res.status(400).json({ message: "Invalid food ID" });
+        }
 
         const food = await foodModel.findById(foodId);
         if (!food) {
             return res.status(404).json({ message: "Food not found" });
         }
 
-        const alreadySaved = food.saves.some(
-            (id) => id.toString() === userId.toString()
-        );
-
-        if (alreadySaved) {
-            food.saves = food.saves.filter(
-                (id) => id.toString() !== userId.toString()
-            );
-            food.savesCount = Math.max(0, food.savesCount - 1);
-        } else {
-            food.saves.push(userId);
-            food.savesCount += 1;
+        const actorIdStr = actorId.toString();
+        const uniqueSaves = [];
+        const seen = new Set();
+        for (const id of Array.isArray(food.saves) ? food.saves : []) {
+            if (!id) continue;
+            const s = id.toString();
+            if (!seen.has(s)) {
+                seen.add(s);
+                uniqueSaves.push(id);
+            }
         }
 
-        await food.save();
+        const alreadySaved = seen.has(actorIdStr);
+        const nextSaves = alreadySaved
+            ? uniqueSaves.filter((id) => id.toString() !== actorIdStr)
+            : [...uniqueSaves, actorId];
+        const nextSavesCount = nextSaves.length;
+
+        await foodModel.findByIdAndUpdate(
+            foodId,
+            { $set: { saves: nextSaves, savesCount: nextSavesCount } },
+            { new: true }
+        );
 
         res.status(200).json({
             message: alreadySaved ? "Food unsaved" : "Food saved",
             save: !alreadySaved,
-            savesCount: food.savesCount
+            isSaved: !alreadySaved,
+            savesCount: nextSavesCount
         });
     } catch (error) {
         console.error("Error saving food:", error);
@@ -255,6 +327,7 @@ async function getSavedFoods(req, res) {
                 food: {
                     _id: food._id,
                     name: food.name,
+                    price: typeof food.price === "number" && Number.isFinite(food.price) ? food.price : null,
                     video: food.video,
                     description: food.description,
                     likeCount: food.likeCount,
@@ -264,7 +337,7 @@ async function getSavedFoods(req, res) {
                     likes: food.likes,
                     saves: food.saves,
                     isLiked: currentUserId && Array.isArray(food.likes)
-                        ? food.likes.some((id) => id.toString() === currentUserId)
+                        ? food.likes.some((id) => id && id.toString() === currentUserId)
                         : false,
                     isSaved: true
                 }
@@ -443,6 +516,15 @@ async function deleteFood(req, res) {
 
         await foodModel.findByIdAndDelete(foodId);
         await commentModel.deleteMany({ food: foodId });
+
+        // Safely remove only the exact uploaded media file belonging to this reel
+        if (food.videoFileId && typeof storageService.deleteFile === "function") {
+            try {
+                await storageService.deleteFile(food.videoFileId);
+            } catch (mediaErr) {
+                console.warn("Non-fatal media cleanup error:", mediaErr?.message || mediaErr);
+            }
+        }
 
         return res.status(200).json({ message: "Reel deleted successfully" });
     } catch (error) {

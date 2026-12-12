@@ -2,13 +2,24 @@ const userModel = require("../models/user.model");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const foodPartnerModel = require("../models/foodpartner.model");
-const isProduction = process.env.NODE_ENV === "production";
-const cookieOptions = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: isProduction ? "none" : "lax",
-  maxAge: 7 * 24 * 60 * 60 * 1000
-};
+function getCookieOptions(req) {
+  const isHttps =
+    process.env.NODE_ENV === "production" ||
+    Boolean(req?.secure) ||
+    req?.headers?.["x-forwarded-proto"] === "https";
+
+  return {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: isHttps ? "none" : "lax",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  };
+}
+
+function getClearCookieOptions(req) {
+  const { httpOnly, secure, sameSite } = getCookieOptions(req);
+  return { httpOnly, secure, sameSite };
+}
 
 async function registerUser(req, res) {
   try {
@@ -35,10 +46,11 @@ async function registerUser(req, res) {
       { expiresIn: "7d" }
     );
 
-    res.cookie("token", token, cookieOptions);
+    res.cookie("token", token, getCookieOptions(req));
 
     return res.status(201).json({
       message: "User registered successfully",
+      token,
       user: {
         _id: user._id,
         email: user.email,
@@ -75,10 +87,11 @@ async function loginUser(req, res) {
       { expiresIn: "7d" }
     );
 
-    res.cookie("token", token, cookieOptions);
+    res.cookie("token", token, getCookieOptions(req));
 
     res.status(200).json({
       message: "User logged in successfully",
+      token,
       user: {
         _id: user._id,
         email: user.email,
@@ -92,7 +105,7 @@ async function loginUser(req, res) {
 }
 
 function logoutUser(req, res) {
-  res.clearCookie("token", cookieOptions);
+  res.clearCookie("token", getClearCookieOptions(req));
   res.status(200).json({
     message: "User logout successfully",
   });
@@ -125,10 +138,11 @@ async function registerFoodPartner(req, res) {
       { expiresIn: "7d" }
     );
 
-    res.cookie("token", token, cookieOptions);
+    res.cookie("token", token, getCookieOptions(req));
 
     res.status(201).json({
       message: "Food partner registered successfully",
+      token,
       foodPartner: {
         _id: foodPartner._id,
         email: foodPartner.email,
@@ -168,10 +182,11 @@ async function loginFoodPartner(req, res) {
       { expiresIn: "7d" }
     );
 
-    res.cookie("token", token, cookieOptions);
+    res.cookie("token", token, getCookieOptions(req));
 
     res.status(200).json({
       message: "Food partner logged in successfully",
+      token,
       foodPartner: {
         _id: foodPartner._id,
         email: foodPartner.email,
@@ -185,7 +200,7 @@ async function loginFoodPartner(req, res) {
 }
 
 function logoutFoodPartner(req, res) {
-  res.clearCookie("token", cookieOptions);
+  res.clearCookie("token", getClearCookieOptions(req));
   res.status(200).json({
     message: "Food Partner logged out successfully",
   });

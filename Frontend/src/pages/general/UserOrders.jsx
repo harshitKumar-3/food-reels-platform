@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../../utils/api";
 import socket from "../../utils/socket";
+import { formatPrice } from "../../utils/formatPrice";
 import "../../styles/orders.css";
 
 // Status timeline steps in order
@@ -124,6 +125,8 @@ const UserOrders = () => {
                 })
               : "";
             const timeline = getTimeline(order);
+            const itemPriceText = formatPrice(order.itemPrice ?? food.price);
+            const totalAmountText = formatPrice(order.totalAmount);
 
             return (
               <div key={order._id} className="order-card">
@@ -167,6 +170,18 @@ const UserOrders = () => {
                     <span className="order-card-detail-label">Phone: </span>
                     <strong>{order.contactPhone}</strong>
                   </div>
+                  {itemPriceText && (
+                    <div>
+                      <span className="order-card-detail-label">Item Price: </span>
+                      <strong>{itemPriceText}</strong>
+                    </div>
+                  )}
+                  {totalAmountText && (
+                    <div>
+                      <span className="order-card-detail-label">Total: </span>
+                      <strong>{totalAmountText}</strong>
+                    </div>
+                  )}
                   <div className="order-card-detail-full">
                     <span className="order-card-detail-label">Deliver to: </span>
                     {order.deliveryAddress}

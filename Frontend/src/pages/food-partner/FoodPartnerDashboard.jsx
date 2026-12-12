@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import API from "../../utils/api";
+import API, { clearAuthToken } from "../../utils/api";
 import socket from '../../utils/socket';
+import { formatPrice } from '../../utils/formatPrice';
 import '../../styles/profile.css';
 import '../../styles/orders.css';
 import ReelGrid from '../../components/ReelGrid';
@@ -76,7 +77,7 @@ const FoodPartnerDashboard = () => {
                 try {
                     const foodResponse = await API.get("/api/food/food-partner/foods");
                     partnerFoodItems = foodResponse.data.foodItems || [];
-                } catch (err) {
+                } catch {
                     console.warn("Protected foods failed, trying fallback...");
                 }
 
@@ -149,6 +150,7 @@ const FoodPartnerDashboard = () => {
         } catch (error) {
             console.error("Logout error:", error);
         } finally {
+            clearAuthToken();
             navigate("/food-partner/login");
         }
     };
@@ -165,8 +167,8 @@ const FoodPartnerDashboard = () => {
                     ? serverLikeCount
                     : (nowLiked ? (v.likeCount || 0) + 1 : Math.max(0, (v.likeCount || 0) - 1)),
                 likes: nowLiked
-                    ? [...(v.likes || []), foodPartner?._id]
-                    : (v.likes || []).filter(id => String(id) !== String(foodPartner?._id))
+                    ? Array.from(new Set([...(v.likes || []).filter(Boolean).map(String), String(foodPartner?._id)]))
+                    : (v.likes || []).filter(id => id && String(id) !== String(foodPartner?._id))
             } : v));
         } catch (error) {
             console.error("Like error:", error);
@@ -185,8 +187,8 @@ const FoodPartnerDashboard = () => {
                     ? serverSavesCount
                     : (nowSaved ? (v.savesCount || 0) + 1 : Math.max(0, (v.savesCount || 0) - 1)),
                 saves: nowSaved
-                    ? [...(v.saves || []), foodPartner?._id]
-                    : (v.saves || []).filter(id => String(id) !== String(foodPartner?._id))
+                    ? Array.from(new Set([...(v.saves || []).filter(Boolean).map(String), String(foodPartner?._id)]))
+                    : (v.saves || []).filter(id => id && String(id) !== String(foodPartner?._id))
             } : v));
         } catch (error) {
             console.error("Save error:", error);
@@ -221,77 +223,143 @@ const FoodPartnerDashboard = () => {
 
     return (
         <div className="profile-page">
-            {/* ─── Profile header ──────────────────────────────────────────── */}
-            <section className="profile-header">
-                <div className="profile-meta">
-                    <img
-                        className="profile-avatar"
-                        src={logo}
-                        alt="Restaurant"
-                    />
+            {/* ─── Dashboard Hero Card ────────────────────────────────────── */}
+            <section className="dashboard-hero-card">
+                <div className="dashboard-hero-top">
+                    <div className="dashboard-identity">
+                        <img
+                            className="dashboard-avatar"
+                            src={logo}
+                            alt={foodPartner?.name || "Restaurant"}
+                        />
 
-                    <div className="profile-info">
-                        <h1 className="profile-pill profile-business">
-                            {foodPartner?.name}
-                        </h1>
-                        <p className="profile-pill profile-address">
-                            {foodPartner?.address}
-                        </p>
-                        <p className="profile-pill profile-address">
-                            📞 {foodPartner?.phone}
-                        </p>
-                        <p className="profile-pill profile-address">
-                            ✉️ {foodPartner?.email}
-                        </p>
+                        <div className="dashboard-identity-details">
+                            <div className="dashboard-title-row">
+                                <h1 className="dashboard-partner-name">
+                                    {foodPartner?.name || "Restaurant"}
+                                </h1>
+                                <span className="dashboard-partner-badge">Food Partner</span>
+                            </div>
+
+                            <div className="dashboard-meta-list">
+                                {foodPartner?.address && (
+                                    <span className="dashboard-meta-item">
+                                        <span className="dashboard-meta-icon" aria-hidden="true">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                                                <circle cx="12" cy="10" r="3"/>
+                                            </svg>
+                                        </span>
+                                        {foodPartner.address}
+                                    </span>
+                                )}
+                                {foodPartner?.contactName && (
+                                    <span className="dashboard-meta-item">
+                                        <span className="dashboard-meta-icon" aria-hidden="true">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+                                                <circle cx="12" cy="7" r="4"/>
+                                            </svg>
+                                        </span>
+                                        {foodPartner.contactName}
+                                    </span>
+                                )}
+                                {foodPartner?.phone && (
+                                    <span className="dashboard-meta-item">
+                                        <span className="dashboard-meta-icon" aria-hidden="true">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                                            </svg>
+                                        </span>
+                                        {foodPartner.phone}
+                                    </span>
+                                )}
+                                {foodPartner?.email && (
+                                    <span className="dashboard-meta-item">
+                                        <span className="dashboard-meta-icon" aria-hidden="true">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <rect width="20" height="16" x="2" y="4" rx="2"/>
+                                                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                                            </svg>
+                                        </span>
+                                        {foodPartner.email}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="dashboard-actions">
+                        <button
+                            type="button"
+                            className="dashboard-btn-primary"
+                            onClick={() => navigate('/create-food')}
+                        >
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M5 12h14"/>
+                                <path d="M12 5v14"/>
+                            </svg>
+                            Create Food
+                        </button>
+                        <button
+                            type="button"
+                            className="dashboard-btn-secondary"
+                            onClick={handleLogout}
+                        >
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                                <polyline points="16 17 21 12 16 7"/>
+                                <line x1="21" y1="12" x2="9" y2="12"/>
+                            </svg>
+                            Logout
+                        </button>
                     </div>
                 </div>
 
-                {/* Stats */}
-                <div className="profile-stats">
-                    <div className="profile-stat">
-                        <span className="profile-stat-label">Total Meals</span>
-                        <span className="profile-stat-value">{totalMeals}</span>
+                {/* Separate Statistic Cards */}
+                <div className="dashboard-stats-grid">
+                    <div className="dashboard-stat-card">
+                        <div className="dashboard-stat-content">
+                            <span className="dashboard-stat-label">Total Meals</span>
+                            <span className="dashboard-stat-value">{totalMeals}</span>
+                        </div>
+                        <div className="dashboard-stat-icon" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <rect width="18" height="18" x="3" y="3" rx="2"/>
+                                <path d="m10 8 6 4-6 4V8Z"/>
+                            </svg>
+                        </div>
                     </div>
-                    <div className="profile-stat">
-                        <span className="profile-stat-label">Total Likes</span>
-                        <span className="profile-stat-value">{totalLikes}</span>
+
+                    <div className="dashboard-stat-card">
+                        <div className="dashboard-stat-content">
+                            <span className="dashboard-stat-label">Total Likes</span>
+                            <span className="dashboard-stat-value">{totalLikes}</span>
+                        </div>
+                        <div className="dashboard-stat-icon dashboard-stat-icon--likes" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 22l7.8-8.6 1-1a5.5 5.5 0 0 0 0-7.8z"/>
+                            </svg>
+                        </div>
                     </div>
                 </div>
             </section>
 
-            {/* ─── Action buttons ──────────────────────────────────────────── */}
-            <div className="profile-header" style={{ padding: '16px 24px' }}>
-                <div className="dashboard-actions">
-                    <button
-                        className="dashboard-btn-primary"
-                        onClick={() => navigate('/create-food')}
-                    >
-                        + Create Food Reel
-                    </button>
-                    <button
-                        className="dashboard-btn-secondary"
-                        onClick={handleLogout}
-                    >
-                        Logout
-                    </button>
-                </div>
-            </div>
-
-            <hr className="profile-sep" />
-
             {/* ─── Incoming Orders Section ─────────────────────────────────── */}
-            <div className="dashboard-orders-section">
-                <h2 className="dashboard-section-title">
-                    Incoming Orders
-                    <span className="dashboard-section-count">{orders.length}</span>
-                </h2>
+            <section className="dashboard-section">
+                <div className="dashboard-section-header">
+                    <h2 className="dashboard-section-title">
+                        Incoming Orders
+                        <span className="dashboard-section-count">{orders.length}</span>
+                    </h2>
+                </div>
 
                 {orders.length === 0 ? (
                     <div className="dashboard-orders-empty">
                         No orders yet. Orders placed by customers will appear here in real time.
                     </div>
                 ) : (
-                    <div className="orders-list">
+                    <div className="dashboard-orders-grid">
                         {orders.map((order) => {
                             const food = order.food || {};
                             const customer = order.user || {};
@@ -302,6 +370,8 @@ const FoodPartnerDashboard = () => {
                                     hour: '2-digit', minute: '2-digit',
                                 })
                                 : '';
+                            const itemPriceText = formatPrice(order.itemPrice ?? food.price);
+                            const totalAmountText = formatPrice(order.totalAmount);
 
                             return (
                                 <div key={order._id} className="order-card">
@@ -330,6 +400,18 @@ const FoodPartnerDashboard = () => {
                                             <span className="order-card-detail-label">Phone: </span>
                                             <strong>{order.contactPhone}</strong>
                                         </div>
+                                        {itemPriceText && (
+                                            <div>
+                                                <span className="order-card-detail-label">Item Price: </span>
+                                                <strong>{itemPriceText}</strong>
+                                            </div>
+                                        )}
+                                        {totalAmountText && (
+                                            <div>
+                                                <span className="order-card-detail-label">Total: </span>
+                                                <strong>{totalAmountText}</strong>
+                                            </div>
+                                        )}
                                         <div className="order-card-detail-full">
                                             <span className="order-card-detail-label">Deliver to: </span>
                                             {order.deliveryAddress}
@@ -382,27 +464,28 @@ const FoodPartnerDashboard = () => {
                         })}
                     </div>
                 )}
-
-            </div>
-
-            <hr className="profile-sep" />
+            </section>
 
             {/* ─── Food Reels Section ───────────────────────────────────────── */}
-            <div style={{ padding: '0 20px' }}>
-                <h2 className="dashboard-section-title">
-                    Your Food Reels
-                    <span className="dashboard-section-count">{foodItems.length}</span>
-                </h2>
+            <section className="dashboard-section">
+                <div className="dashboard-section-header">
+                    <h2 className="dashboard-section-title">
+                        Your Food Reels
+                        <span className="dashboard-section-count">{foodItems.length}</span>
+                    </h2>
+                </div>
 
                 <ReelGrid
                     items={foodItems}
+                    emptyTitle="You haven't uploaded any food reels yet."
+                    emptySubtitle='Click "Create Food" above to upload your first dish reel!'
                     onItemClick={(item) => {
                         const index = foodItems.findIndex(f => f._id === item._id);
                         setSelectedReelIndex(index);
                         setViewerOpen(true);
                     }}
                 />
-            </div>
+            </section>
 
             {viewerOpen && (
                 <ReelViewer

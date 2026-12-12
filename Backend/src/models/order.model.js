@@ -22,6 +22,16 @@ const orderSchema = new mongoose.Schema(
       default: 1,
       min: 1,
     },
+    itemPrice: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
+    totalAmount: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
     deliveryAddress: {
       type: String,
       required: true,

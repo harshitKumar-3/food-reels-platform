@@ -77,7 +77,7 @@ async function createOrder(req, res) {
       status: "Placed",
       createdAt: { $gte: new Date(Date.now() - 5000) },
     })
-      .populate("food", "name video description")
+      .populate("food", "name video description price")
       .populate("user", "fullName email")
       .populate("foodPartner", "name address phone contactName");
 
@@ -88,11 +88,25 @@ async function createOrder(req, res) {
       });
     }
 
+    const hasValidPrice =
+      typeof food.price === "number" &&
+      Number.isFinite(food.price) &&
+      food.price > 0;
+    const itemPrice = hasValidPrice
+      ? Math.round(food.price * 100) / 100
+      : null;
+    const totalAmount =
+      itemPrice !== null
+        ? Math.round(itemPrice * orderQuantity * 100) / 100
+        : null;
+
     const order = await orderModel.create({
       user: userId,
       foodPartner: food.foodPartner,
       food: food._id,
       quantity: orderQuantity,
+      itemPrice,
+      totalAmount,
       deliveryAddress: trimmedAddress,
       contactPhone: trimmedPhone,
       status: "Placed",
@@ -100,7 +114,7 @@ async function createOrder(req, res) {
 
     const populatedOrder = await orderModel
       .findById(order._id)
-      .populate("food", "name video description")
+      .populate("food", "name video description price")
       .populate("user", "fullName email")
       .populate("foodPartner", "name address phone contactName");
 
@@ -128,7 +142,7 @@ async function getUserOrders(req, res) {
 
     const orders = await orderModel
       .find({ user: userId })
-      .populate("food", "name video description")
+      .populate("food", "name video description price")
       .populate("foodPartner", "name address phone contactName")
       .sort({ createdAt: -1 });
 
@@ -150,7 +164,7 @@ async function getPartnerOrders(req, res) {
 
     const orders = await orderModel
       .find({ foodPartner: partnerId })
-      .populate("food", "name video description")
+      .populate("food", "name video description price")
       .populate("user", "fullName email")
       .sort({ createdAt: -1 });
 
@@ -216,7 +230,7 @@ async function updateOrderStatus(req, res) {
 
     const populatedOrder = await orderModel
       .findById(order._id)
-      .populate("food", "name video description")
+      .populate("food", "name video description price")
       .populate("user", "fullName email")
       .populate("foodPartner", "name address phone contactName");
 

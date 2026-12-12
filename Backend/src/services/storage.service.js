@@ -39,6 +39,12 @@ async function uploadFile(file, fileName) {
     return result;
 }
 
+async function deleteFile(fileId) {
+    if (!fileId || typeof fileId !== "string") return null;
+    return await imagekit.files.delete(fileId);
+}
+
 module.exports = {
-    uploadFile
+    uploadFile,
+    deleteFile
 };

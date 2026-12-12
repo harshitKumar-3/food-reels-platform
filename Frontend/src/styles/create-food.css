@@ -46,8 +46,12 @@
 
 /* Inputs */
 .field-group input[type="text"],
+.field-group input[type="number"],
 .field-group input[type="file"],
 .field-group textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   appearance: none;
   border: 1px solid var(--color-border);
   background: var(--color-surface-alt);
@@ -57,6 +61,48 @@
   outline: none;
   color: var(--color-text);
   transition: border-color var(--transition-base), background var(--transition-base), box-shadow var(--transition-base);
+}
+
+.price-input-wrapper {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  transition: border-color var(--transition-base), background var(--transition-base), box-shadow var(--transition-base);
+}
+
+.price-input-wrapper:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  background: var(--color-surface);
+}
+
+.price-input-wrapper--error {
+  border-color: var(--color-danger);
+}
+
+.price-currency-prefix {
+  padding: 10px 12px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  background: color-mix(in srgb, var(--color-border) 35%, transparent);
+  border-right: 1px solid var(--color-border);
+  user-select: none;
+}
+
+.price-input-wrapper input[type="number"] {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.price-input-wrapper input[type="number"]:focus-visible {
+  box-shadow: none;
+  background: transparent;
 }
 
 .field-group textarea { resize: vertical; min-height: 96px; }

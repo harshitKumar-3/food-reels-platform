@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import '../../styles/auth-shared.css';
-import API from "../../utils/api";
+import API, { setAuthToken } from "../../utils/api";
 import { useNavigate, Link } from 'react-router-dom';
 
 const validateEmail = (email) => {
@@ -41,7 +41,9 @@ const UserLogin = () => {
         password
       });
 
-      console.log(response.data);
+      if (response.data?.token) {
+        setAuthToken(response.data.token);
+      }
 
       navigate("/home"); // Redirect to home after login
     } catch (error) {

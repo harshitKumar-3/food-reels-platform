@@ -4,11 +4,12 @@ const userModel = require("../models/user.model")
 const jwt = require("jsonwebtoken")
 
 function getTokenFromRequest(req) {
+    if (req.headers && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
+        const bearerToken = req.headers.authorization.split(" ")[1];
+        if (bearerToken) return bearerToken;
+    }
     if (req.cookies && req.cookies.token) {
         return req.cookies.token;
-    }
-    if (req.headers && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
-        return req.headers.authorization.split(" ")[1];
     }
     return null;
 }

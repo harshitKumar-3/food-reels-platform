@@ -27,6 +27,7 @@ const Saved = () => {
                     video: item.food.video,
                     description: item.food.description,
                     name: item.food.name,
+                    price: item.food.price ?? null,
                     likeCount: item.food.likeCount,
                     savesCount: item.food.savesCount,
                     commentsCount: item.food.commentsCount,
@@ -67,8 +68,8 @@ const Saved = () => {
                                 ? serverLikeCount
                                 : (nowLiked ? (v.likeCount || 0) + 1 : Math.max(0, (v.likeCount || 0) - 1)),
                             likes: nowLiked
-                                ? [...(v.likes || []), currentUserId]
-                                : (v.likes || []).filter(id => String(id) !== String(currentUserId))
+                                ? Array.from(new Set([...(v.likes || []).filter(Boolean).map(String), String(currentUserId)]))
+                                : (v.likes || []).filter(id => id && String(id) !== String(currentUserId))
                           }
                         : v
                 )
@@ -95,8 +96,8 @@ const Saved = () => {
                                 ? serverSavesCount
                                 : (nowSaved ? (v.savesCount || 0) + 1 : Math.max(0, (v.savesCount || 0) - 1)),
                             saves: nowSaved
-                                ? [...(v.saves || []), currentUserId]
-                                : (v.saves || []).filter(id => String(id) !== String(currentUserId))
+                                ? Array.from(new Set([...(v.saves || []).filter(Boolean).map(String), String(currentUserId)]))
+                                : (v.saves || []).filter(id => id && String(id) !== String(currentUserId))
                           }
                         : v
                 )
@@ -107,7 +108,7 @@ const Saved = () => {
     };
 
     const deleteReel = (reelId) => {
-        setVideos((prev) => prev.filter((v) => v._id !== reelId));
+        setVideos((prev) => prev.filter((v) => String(v._id) !== String(reelId)));
     };
 
     return (

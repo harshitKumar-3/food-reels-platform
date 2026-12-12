@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import '../../styles/auth-shared.css';
-import API from "../../utils/api";
+import API, { setAuthToken } from "../../utils/api";
 
 const validateEmail = (email) => {
   const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -50,7 +50,9 @@ const UserRegister = () => {
                 password
             });
 
-            console.log(response.data);
+            if (response.data?.token) {
+                setAuthToken(response.data.token);
+            }
             navigate("/home");
 
         } catch (error) {

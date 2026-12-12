@@ -5,11 +5,14 @@ import { useNavigate } from 'react-router-dom';
 
 const CreateFood = () => {
     const [ name, setName ] = useState('');
+    const [ price, setPrice ] = useState('');
     const [ description, setDescription ] = useState('');
     const [ videoFile, setVideoFile ] = useState(null);
     const [ videoURL, setVideoURL ] = useState('');
     const [ fileError, setFileError ] = useState('');
+    const [ priceError, setPriceError ] = useState('');
     const [ submitError, setSubmitError ] = useState('');
+    const [ isSubmitting, setIsSubmitting ] = useState(false);
     const fileInputRef = useRef(null);
 
     const navigate = useNavigate();
@@ -63,14 +66,51 @@ const CreateFood = () => {
 
     const openFileDialog = () => fileInputRef.current?.click();
 
+    const validatePriceValue = (raw) => {
+        const trimmed = String(raw).trim();
+        if (!trimmed) return 'Price is required.';
+        const parsed = Number(trimmed);
+        const normalized = Number.isFinite(parsed) ? Math.round(parsed * 100) / 100 : NaN;
+        if (!Number.isFinite(normalized) || normalized <= 0) {
+            return 'Price must be greater than 0.';
+        }
+        return '';
+    };
+
+    const onPriceChange = (e) => {
+        const val = e.target.value;
+        setPrice(val);
+        if (String(val).trim() === '') {
+            setPriceError('');
+        } else {
+            setPriceError(validatePriceValue(val));
+        }
+    };
+
+    const onPriceBlur = () => {
+        setPriceError(validatePriceValue(price));
+    };
+
     const onSubmit = async (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
+        setSubmitError('');
 
+        const pError = validatePriceValue(price);
+        if (pError) {
+            setPriceError(pError);
+            return;
+        }
+        if (!name.trim() || !videoFile) return;
+
+        const normalizedPrice = Math.round(Number(price) * 100) / 100;
         const formData = new FormData();
-        formData.append('name', name);
+        formData.append('name', name.trim());
+        formData.append('price', String(normalizedPrice));
         formData.append('description', description);
         formData.append('video', videoFile);
 
+        setIsSubmitting(true);
         try {
             const response = await API.post("/api/food", formData);
             console.log(response.data);
@@ -78,10 +118,12 @@ const CreateFood = () => {
         } catch (error) {
             console.error("Create food error:", error);
             setSubmitError(error.response?.data?.message || "Failed to upload food. Please try again.");
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
-    const isDisabled = useMemo(() => !name.trim() || !videoFile, [ name, videoFile ]);
+    const isDisabled = useMemo(() => !name.trim() || !videoFile || isSubmitting, [ name, videoFile, isSubmitting ]);
 
     return (
         <div className="create-food-page">
@@ -98,11 +140,11 @@ const CreateFood = () => {
                             ← Dashboard
                         </button>
                     </div>
-                    <p className="create-food-subtitle">Upload a short video, give it a name, and add a description.</p>
+                    <p className="create-food-subtitle">Upload a short video, set its name, price, and add a description.</p>
                 </header>
 
                 {submitError && <div className="error-text" style={{marginBottom: "16px"}}>{submitError}</div>}
-                <form className="create-food-form" onSubmit={onSubmit}>
+                <form className="create-food-form" onSubmit={onSubmit} noValidate>
                     <div className="field-group">
                         <label htmlFor="foodVideo">Food Video</label>
                         <input
@@ -171,6 +213,28 @@ const CreateFood = () => {
                     </div>
 
                     <div className="field-group">
+                        <label htmlFor="foodPrice">Price (₹) *</label>
+                        <div className={`price-input-wrapper ${priceError ? 'price-input-wrapper--error' : ''}`}>
+                            <span className="price-currency-prefix" aria-hidden="true">₹</span>
+                            <input
+                                id="foodPrice"
+                                name="price"
+                                type="number"
+                                inputMode="decimal"
+                                min="0.01"
+                                step="0.01"
+                                placeholder="e.g., 199"
+                                value={price}
+                                onChange={onPriceChange}
+                                onBlur={onPriceBlur}
+                                required
+                                aria-invalid={Boolean(priceError)}
+                            />
+                        </div>
+                        {priceError && <p className="error-text" role="alert">{priceError}</p>}
+                    </div>
+
+                    <div className="field-group">
                         <label htmlFor="foodDesc">Description</label>
                         <textarea
                             id="foodDesc"
@@ -183,7 +247,7 @@ const CreateFood = () => {
 
                     <div className="form-actions">
                         <button className="btn-primary" type="submit" disabled={isDisabled}>
-                            Save Food
+                            {isSubmitting ? 'Uploading…' : 'Save Food'}
                         </button>
                     </div>
                 </form>

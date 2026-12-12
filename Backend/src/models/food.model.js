@@ -11,8 +11,27 @@ const foodSchema = new mongoose.Schema({
         required : true,
     },
 
+    videoFileId: {
+        type: String,
+        default: null
+    },
+
     description: {
         type : String,
+    },
+
+    price: {
+        type: Number,
+        required: function () {
+            return this.isNew;
+        },
+        validate: {
+            validator: function (value) {
+                if (value === undefined || value === null) return !this.isNew;
+                return typeof value === "number" && Number.isFinite(value) && value > 0;
+            },
+            message: "Price must be greater than 0"
+        }
     },
 
     foodPartner: {

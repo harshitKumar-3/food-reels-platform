@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 
-import API from "../utils/api";
+import API, { clearAuthToken } from "../utils/api";
 import '../styles/bottom-nav.css';
 
 const BottomNav = () => {
@@ -28,13 +28,16 @@ const BottomNav = () => {
     try {
       if (role === 'food-partner') {
         await API.get("/api/auth/food-partner/logout");
+        clearAuthToken();
         navigate("/food-partner/login");
       } else {
         await API.get("/api/auth/user/logout");
+        clearAuthToken();
         navigate("/user/login");
       }
     } catch (error) {
       console.error("Logout error:", error);
+      clearAuthToken();
       navigate("/");
     }
   };

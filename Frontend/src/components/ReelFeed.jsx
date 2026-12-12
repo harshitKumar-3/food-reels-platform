@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import API from '../utils/api';
 import OrderModal from './OrderModal';
+import { formatPrice } from '../utils/formatPrice';
 import '../styles/reels.css';
 
 // ── Inline SVG icons (no extra deps needed) ────────────────────────────────
@@ -264,7 +265,10 @@ const ReelFeed = ({
       showToast('Food reel deleted successfully');
     } catch (error) {
       console.error('Error deleting reel:', error);
-      const msg = error?.response?.data?.message || 'Failed to delete reel. Please try again.';
+      const msg =
+        error?.response?.data?.message ||
+        (error?.response ? `Failed to delete reel (HTTP ${error.response.status})` : error?.message) ||
+        'Failed to delete reel. Please try again.';
       setReelDeleteError(msg);
     } finally {
       setDeletingReel(false);
@@ -299,6 +303,7 @@ const ReelFeed = ({
             : (foodPartner ? String(foodPartner) : null);
           const currentComments = comments[item._id];
           const commentCount = currentComments?.length ?? item.commentsCount ?? 0;
+          const formattedPrice = formatPrice(item.price);
 
           return (
             <section key={item._id} className="reel" role="listitem">
@@ -402,6 +407,12 @@ const ReelFeed = ({
                 <div className="reel-content">
                   {foodPartner?.name && (
                     <p className="reel-partner-name">{foodPartner.name}</p>
+                  )}
+                  {(item.name || formattedPrice) && (
+                    <div className="reel-title-row">
+                      {item.name && <span className="reel-food-name">{item.name}</span>}
+                      {formattedPrice && <span className="reel-price-badge">{formattedPrice}</span>}
+                    </div>
                   )}
                   <p className="reel-description" title={item.description}>
                     {item.description}

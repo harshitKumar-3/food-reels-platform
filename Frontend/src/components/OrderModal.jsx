@@ -1,5 +1,6 @@
 import React, { useState, useRef } from "react";
 import API from "../utils/api";
+import { formatPrice, hasValidPrice } from "../utils/formatPrice";
 import "../styles/orders.css";
 
 import PhoneInput, { validatePhone } from "./PhoneInput";
@@ -16,6 +17,12 @@ const OrderModal = ({ food, onClose, onSuccess }) => {
 
   const partnerName =
     food.foodPartner?.name || food.foodPartnerName || "Restaurant";
+  const unitPriceValid = hasValidPrice(food.price);
+  const formattedUnitPrice = formatPrice(food.price);
+  const calculatedTotal = unitPriceValid
+    ? Math.round(food.price * quantity * 100) / 100
+    : null;
+  const formattedTotal = formatPrice(calculatedTotal);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -84,7 +91,12 @@ const OrderModal = ({ food, onClose, onSuccess }) => {
         </div>
 
         <div className="order-modal-food-info">
-          <div className="order-modal-food-name">{food.name}</div>
+          <div className="order-modal-food-name-row">
+            <div className="order-modal-food-name">{food.name}</div>
+            {formattedUnitPrice && (
+              <span className="order-modal-unit-price">{formattedUnitPrice} / item</span>
+            )}
+          </div>
           <div className="order-modal-food-partner">From: {partnerName}</div>
         </div>
 
@@ -130,6 +142,21 @@ const OrderModal = ({ food, onClose, onSuccess }) => {
             />
           </div>
 
+          <div className="order-modal-summary">
+            <div className="order-modal-summary-row">
+              <span>Price per item</span>
+              <span>{formattedUnitPrice || "Not set"}</span>
+            </div>
+            <div className="order-modal-summary-row">
+              <span>Quantity</span>
+              <span>× {quantity}</span>
+            </div>
+            <div className="order-modal-summary-total">
+              <span>Total Amount</span>
+              <span>{formattedTotal || "N/A"}</span>
+            </div>
+          </div>
+
           <div className="order-modal-footer">
             <button
               type="button"
@@ -144,7 +171,11 @@ const OrderModal = ({ food, onClose, onSuccess }) => {
               className="order-modal-btn-submit"
               disabled={loading}
             >
-              {loading ? "Placing…" : "Confirm Order"}
+              {loading
+                ? "Placing…"
+                : formattedTotal
+                  ? `Confirm Order (${formattedTotal})`
+                  : "Confirm Order"}
             </button>
           </div>
         </form>

@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import API from "../../utils/api";
+import API, { clearAuthToken } from "../../utils/api";
 import '../../styles/reels.css';
 import ReelFeed from '../../components/ReelFeed';
 
@@ -8,48 +8,59 @@ const Home = () => {
     const [videos, setVideos] = useState([]);
     const [currentUserId, setCurrentUserId] = useState(null);
     const [currentUserRole, setCurrentUserRole] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
     const navigate = useNavigate();
 
-    useEffect(() => {
-        const fetchData = async () => {
-            try {
-                // Fetch user identity and food items in parallel
-                const [userRes, foodRes] = await Promise.all([
-                    API.get("/api/auth/me"),
-                    API.get("/api/food"),
-                ]);
+    const fetchData = useCallback(async () => {
+        setLoading(true);
+        setLoadError('');
+        try {
+            const [userRes, foodRes] = await Promise.all([
+                API.get("/api/auth/me"),
+                API.get("/api/food"),
+            ]);
 
-                const userId = userRes.data.user._id;
-                // Backend now returns role directly — no guessing needed
-                const role = userRes.data.user.role || 'user';
-                setCurrentUserId(userId);
-                setCurrentUserRole(role);
+            const userId = userRes.data.user._id;
+            const role = userRes.data.user.role || 'user';
+            setCurrentUserId(userId);
+            setCurrentUserRole(role);
 
-                // Derive isLiked / isSaved from backend fields or fallback to likes[] / saves[] arrays
-                const items = (foodRes.data.foodItems || []).map((item) => ({
+            const rawItems = foodRes.data.foodItems || foodRes.data.foods || [];
+            const items = rawItems.map((item) => {
+                const safeLikes = Array.isArray(item.likes) ? item.likes.filter(Boolean).map(String) : [];
+                const safeSaves = Array.isArray(item.saves) ? item.saves.filter(Boolean).map(String) : [];
+                return {
                     ...item,
+                    likes: safeLikes,
+                    saves: safeSaves,
                     isLiked: item.isLiked !== undefined
                         ? Boolean(item.isLiked)
-                        : (Array.isArray(item.likes) && item.likes.map(String).includes(String(userId))),
+                        : safeLikes.includes(String(userId)),
                     isSaved: item.isSaved !== undefined
                         ? Boolean(item.isSaved)
-                        : (Array.isArray(item.saves) && item.saves.map(String).includes(String(userId))),
-                }));
+                        : safeSaves.includes(String(userId)),
+                };
+            });
 
-                setVideos(items);
-            } catch (error) {
-                const status = error?.response?.status;
-                if (status === 401 || status === 403) {
-                    navigate('/');
-                } else {
-                    console.error('Error fetching videos:', error);
-                    // Don't redirect — show empty state so user knows there's a load error
-                }
+            setVideos(items);
+        } catch (error) {
+            const status = error?.response?.status;
+            if (status === 401 || status === 403) {
+                clearAuthToken();
+                navigate('/');
+            } else {
+                console.error('Error fetching videos:', error);
+                setLoadError(error?.response?.data?.message || 'Failed to load food reels. Please try again.');
             }
-        };
-
-        fetchData();
+        } finally {
+            setLoading(false);
+        }
     }, [navigate]);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
 
     const likeVideo = async (item) => {
         try {
@@ -70,8 +81,8 @@ const Home = () => {
                                 ? serverLikeCount
                                 : (nowLiked ? (v.likeCount || 0) + 1 : Math.max(0, (v.likeCount || 0) - 1)),
                             likes: nowLiked
-                                ? [...(v.likes || []), currentUserId]
-                                : (v.likes || []).filter(id => String(id) !== String(currentUserId))
+                                ? Array.from(new Set([...(v.likes || []).filter(Boolean).map(String), String(currentUserId)]))
+                                : (v.likes || []).filter(id => id && String(id) !== String(currentUserId))
                           }
                         : v
                 )
@@ -100,8 +111,8 @@ const Home = () => {
                                 ? serverSavesCount
                                 : (nowSaved ? (v.savesCount || 0) + 1 : Math.max(0, (v.savesCount || 0) - 1)),
                             saves: nowSaved
-                                ? [...(v.saves || []), currentUserId]
-                                : (v.saves || []).filter(id => String(id) !== String(currentUserId))
+                                ? Array.from(new Set([...(v.saves || []).filter(Boolean).map(String), String(currentUserId)]))
+                                : (v.saves || []).filter(id => id && String(id) !== String(currentUserId))
                           }
                         : v
                 )
@@ -114,6 +125,27 @@ const Home = () => {
     const deleteReel = (reelId) => {
         setVideos(prev => prev.filter(v => String(v._id) !== String(reelId)));
     };
+
+    if (loading) {
+        return (
+            <div className="reels-page">
+                <div className="empty-state"><p>Loading food reels…</p></div>
+            </div>
+        );
+    }
+
+    if (loadError) {
+        return (
+            <div className="reels-page">
+                <div className="empty-state" style={{ gap: '12px', textAlign: 'center', padding: '0 24px' }}>
+                    <p>{loadError}</p>
+                    <button type="button" className="reel-btn reel-btn--primary" onClick={fetchData}>
+                        Retry
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <ReelFeed
