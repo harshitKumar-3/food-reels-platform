@@ -4,6 +4,7 @@ const userModel = require("../models/user.model");
 const foodPartnerModel = require("../models/foodpartner.model");
 const storageService = require("../services/storage.service");
 const commentModel = require("../models/comment.model");
+const orderModel = require("../models/order.model");
 const { v4: uuid } = require("uuid");
 
 // ── Create Food ───────────────────────────────────────────────────────────────
@@ -128,10 +129,19 @@ async function getFoodPartnerDetails(req, res) {
             });
         }
 
-        const foodItems = await foodModel
-            .find({ foodPartner: foodPartnerId })
-            .populate("foodPartner", "name address")
-            .lean();
+        const [foodItems, servedStats] = await Promise.all([
+            foodModel
+                .find({ foodPartner: foodPartnerId })
+                .populate("foodPartner", "name address")
+                .lean(),
+            orderModel.aggregate([
+                { $match: { foodPartner: foodPartner._id, status: "Delivered" } },
+                { $group: { _id: "$user" } },
+                { $count: "customersServed" },
+            ]),
+        ]);
+
+        const customersServed = servedStats[0]?.customersServed ?? 0;
 
         const formattedFoodItems = foodItems.map((item) => ({
             ...item,
@@ -154,7 +164,8 @@ async function getFoodPartnerDetails(req, res) {
                 email: foodPartner.email,
                 address: foodPartner.address,
                 foodItems: formattedFoodItems,
-                totalMeals: formattedFoodItems.length
+                totalMeals: formattedFoodItems.length,
+                customersServed
             }
         });
     } catch (error) {
