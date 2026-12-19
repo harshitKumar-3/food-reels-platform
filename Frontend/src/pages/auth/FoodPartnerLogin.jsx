@@ -104,6 +104,12 @@ const FoodPartnerLogin = () => {
             {errors.password && <span style={{ color: '#f43f5e', fontSize: '12px', marginTop: '2px' }}>{errors.password}</span>}
           </div>
 
+          <div className="auth-forgot-row">
+            <Link to="/forgot-password?type=food-partner" className="auth-forgot-link">
+              Forgot Password?
+            </Link>
+          </div>
+
           <button className="auth-submit" type="submit">
             Sign In
           </button>
