@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import API from '../utils/api';
 import OrderModal from './OrderModal';
 import { formatPrice } from '../utils/formatPrice';
@@ -28,8 +28,10 @@ const ReelFeed = ({
   onLike,
   onSave,
   currentUserId: propCurrentUserId = null, currentUserRole: propCurrentUserRole = 'user', onDeleteReel,
+  onVisitStore,
   emptyMessage = 'No videos yet.'
 }) => {
+  const location = useLocation();
   const [currentUserId, setCurrentUserId] = useState(propCurrentUserId);
   const [currentUserRole, setCurrentUserRole] = useState(propCurrentUserRole);
 
@@ -416,8 +418,22 @@ const ReelFeed = ({
                   </p>
                   <div className="reel-cta-group">
                     {foodPartnerId && (
-                      <Link className="reel-btn reel-btn--secondary"
-                        to={`/food-partner/${foodPartnerId}`} aria-label="Visit store">
+                      <Link
+                        className="reel-btn reel-btn--secondary"
+                        to={`/food-partner/${foodPartnerId}`}
+                        aria-label="Visit store"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (onVisitStore) {
+                            const currentPath = location.pathname.replace(/\/+$/, '');
+                            const targetPath = `/food-partner/${foodPartnerId}`;
+                            if (currentPath === targetPath) {
+                              e.preventDefault();
+                            }
+                            onVisitStore();
+                          }
+                        }}
+                      >
                         🏪 Visit Store
                       </Link>
                     )}

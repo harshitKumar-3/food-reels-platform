@@ -56,6 +56,7 @@ const ReelViewer = ({ items = [], initialIndex = 0, onClose, onLike, onSave, cur
         currentUserId={currentUserId}
         currentUserRole={currentUserRole}
         onDeleteReel={onDeleteReel}
+        onVisitStore={onClose}
         emptyMessage="No reels to display"
       />
     </div>
