@@ -5,8 +5,35 @@ import "../styles/orders.css";
 
 import PhoneInput, { validatePhone } from "./PhoneInput";
 
+const MIN_QUANTITY = 1;
+const MAX_QUANTITY = 99;
+
+const parseRawQuantity = (value) => {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+};
+
+const parseValidQuantity = (value) => {
+  const parsed = parseRawQuantity(value);
+  return parsed !== null && parsed >= MIN_QUANTITY && parsed <= MAX_QUANTITY
+    ? parsed
+    : null;
+};
+
+const getQuantityValidationError = (raw) => {
+  const parsed = parseRawQuantity(raw);
+  if (parsed === null || parsed < MIN_QUANTITY) {
+    return "Quantity must be at least 1";
+  }
+  if (parsed > MAX_QUANTITY) {
+    return `Quantity cannot exceed ${MAX_QUANTITY}`;
+  }
+  return null;
+};
+
 const OrderModal = ({ food, onClose, onSuccess }) => {
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState("1");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [loading, setLoading] = useState(false);
@@ -15,14 +42,76 @@ const OrderModal = ({ food, onClose, onSuccess }) => {
 
   if (!food) return null;
 
+  const rawNumericQuantity = parseRawQuantity(quantity);
+  const validQuantity = parseValidQuantity(quantity);
   const partnerName =
     food.foodPartner?.name || food.foodPartnerName || "Restaurant";
   const unitPriceValid = hasValidPrice(food.price);
   const formattedUnitPrice = formatPrice(food.price);
-  const calculatedTotal = unitPriceValid
-    ? Math.round(food.price * quantity * 100) / 100
-    : null;
+  const calculatedTotal =
+    unitPriceValid && validQuantity !== null
+      ? Math.round(food.price * validQuantity * 100) / 100
+      : null;
   const formattedTotal = formatPrice(calculatedTotal);
+
+  const clearQuantityError = () => {
+    setErrors((prev) => {
+      if (!prev.quantity) return prev;
+      const next = { ...prev };
+      delete next.quantity;
+      return next;
+    });
+  };
+
+  const handleQuantityChange = (e) => {
+    const raw = e.target.value;
+    if (!/^\d*$/.test(raw)) return;
+
+    setQuantity(raw);
+
+    if (raw === "") {
+      clearQuantityError();
+      return;
+    }
+
+    const qtyError = getQuantityValidationError(raw);
+    if (qtyError) {
+      setErrors((prev) => ({
+        ...prev,
+        quantity: qtyError,
+      }));
+    } else {
+      clearQuantityError();
+    }
+  };
+
+  const handleQuantityBlur = () => {
+    const qtyError = getQuantityValidationError(quantity);
+    if (qtyError) {
+      setErrors((prev) => ({
+        ...prev,
+        quantity: qtyError,
+      }));
+      return;
+    }
+    if (quantity !== String(validQuantity)) {
+      setQuantity(String(validQuantity));
+    }
+    clearQuantityError();
+  };
+
+  const handleIncrement = () => {
+    if (rawNumericQuantity !== null && rawNumericQuantity >= MAX_QUANTITY) return;
+    const nextQty = validQuantity !== null ? validQuantity + 1 : MIN_QUANTITY;
+    setQuantity(String(nextQty));
+    clearQuantityError();
+  };
+
+  const handleDecrement = () => {
+    if (validQuantity === null || validQuantity <= MIN_QUANTITY) return;
+    setQuantity(String(validQuantity - 1));
+    clearQuantityError();
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -40,8 +129,9 @@ const OrderModal = ({ food, onClose, onSuccess }) => {
       newErrors.contactPhone = phoneError;
     }
 
-    if (quantity < 1) {
-      newErrors.quantity = "Quantity must be at least 1";
+    const qtyError = getQuantityValidationError(quantity);
+    if (qtyError) {
+      newErrors.quantity = qtyError;
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -55,7 +145,7 @@ const OrderModal = ({ food, onClose, onSuccess }) => {
     try {
       const response = await API.post("/api/orders", {
         foodId: food._id,
-        quantity: Math.max(1, parseInt(quantity, 10) || 1),
+        quantity: validQuantity,
         deliveryAddress: deliveryAddress.trim(),
         contactPhone: contactPhone.trim(),
       });
@@ -102,21 +192,42 @@ const OrderModal = ({ food, onClose, onSuccess }) => {
 
         {errors.form && <div className="order-modal-error">{errors.form}</div>}
 
-        <form className="order-modal-form" onSubmit={handleSubmit}>
+        <form className="order-modal-form" onSubmit={handleSubmit} noValidate>
           <div>
-            <label className="order-modal-label">Quantity</label>
-            <input
-              className={`order-modal-input ${errors.quantity ? 'input-error' : ''}`}
-              type="number"
-              min="1"
-              max="99"
-              value={quantity}
-              onChange={(e) =>
-                setQuantity(Math.max(1, parseInt(e.target.value, 10) || 1))
-              }
-              required
-            />
-            {errors.quantity && <span style={{ color: '#f43f5e', fontSize: '12px', marginTop: '2px', display: 'block' }}>{errors.quantity}</span>}
+            <label htmlFor="order-quantity-input" className="order-modal-label">Quantity</label>
+            <div className={`order-qty-control ${errors.quantity ? 'input-error' : ''}`}>
+              <button
+                type="button"
+                className="order-qty-btn order-qty-btn--dec"
+                onClick={handleDecrement}
+                disabled={loading || validQuantity === null || validQuantity <= MIN_QUANTITY}
+                aria-label="Decrease quantity"
+              >
+                −
+              </button>
+              <input
+                id="order-quantity-input"
+                className="order-qty-input"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                aria-invalid={Boolean(errors.quantity)}
+                value={quantity}
+                onChange={handleQuantityChange}
+                onBlur={handleQuantityBlur}
+                disabled={loading}
+              />
+              <button
+                type="button"
+                className="order-qty-btn order-qty-btn--inc"
+                onClick={handleIncrement}
+                disabled={loading || (rawNumericQuantity !== null && rawNumericQuantity >= MAX_QUANTITY)}
+                aria-label="Increase quantity"
+              >
+                +
+              </button>
+            </div>
+            {errors.quantity && <span style={{ color: '#f43f5e', fontSize: '12px', marginTop: '4px', display: 'block' }}>{errors.quantity}</span>}
           </div>
 
           <div>
@@ -149,7 +260,7 @@ const OrderModal = ({ food, onClose, onSuccess }) => {
             </div>
             <div className="order-modal-summary-row">
               <span>Quantity</span>
-              <span>× {quantity}</span>
+              <span>× {validQuantity ?? "—"}</span>
             </div>
             <div className="order-modal-summary-total">
               <span>Total Amount</span>
