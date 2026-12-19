@@ -1,6 +1,7 @@
 import React from 'react';
 import '../styles/profile.css';
 import { formatPrice } from '../utils/formatPrice';
+import { getVideoUrl } from '../utils/videoUrl';
 
 // Grid display for reels with thumbnails
 // Props:
@@ -38,7 +39,7 @@ const ReelGrid = ({ items = [], onItemClick, emptyTitle = "No food reels yet.", 
           >
             <video
               className="profile-grid-video"
-              src={item.video?.startsWith('http') ? item.video : `https://ik.imagekit.io/yrluxyi6l/${item.video}`}
+              src={getVideoUrl(item.video)}
               muted
               playsInline
               preload="metadata"

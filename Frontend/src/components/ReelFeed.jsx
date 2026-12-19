@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import API from '../utils/api';
 import OrderModal from './OrderModal';
 import { formatPrice } from '../utils/formatPrice';
+import { getVideoUrl } from '../utils/videoUrl';
 import '../styles/reels.css';
 
 // ── Inline SVG icons (no extra deps needed) ────────────────────────────────
@@ -310,11 +311,7 @@ const ReelFeed = ({
               <video
                 ref={setVideoRef(item._id)}
                 className="reel-video"
-                src={
-                  item.video?.startsWith('http')
-                    ? item.video
-                    : `https://ik.imagekit.io/yrluxyi6l/${item.video}`
-                }
+                src={getVideoUrl(item.video)}
                 muted playsInline loop preload="metadata"
               />
 
